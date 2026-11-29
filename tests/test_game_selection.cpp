@@ -21,15 +21,15 @@ int main() {
   auto games = config["games"].to<JsonArray>();
   for (const char *id : {"tamagotchi", "snake", "hot_potato", "simon_motion", "tilt_maze",
                          "connect_four", "kitchen", "crab_journey", "dragon_run", "math_lab",
-                         "fall_blocks", "rangierwerk", "minesweeper", "breakout", "pfuetzenpost", "dice"}) {
+                         "fall_blocks", "rangierwerk", "minesweeper", "breakout", "pfuetzenpost", "dice", "water_sort"}) {
     auto game = games.add<JsonObject>();
     game["id"] = id;
     game["enabled"] = true;
   }
-  assert(enabledGames(config).size() == 15 && enabledGames(config).back() == "dice");
+  assert(enabledGames(config).size() == 16 && enabledGames(config).back() == "water_sort");
   games[games.size() - 1]["enabled"] = false;
   auto available = enabledGames(config);
-  assert(available.back() == "pfuetzenpost" && available.size() == 14);
+  assert(available.back() == "dice" && available.size() == 15);
   games[games.size() - 1]["enabled"] = true;
   // Snapshot round-trip is the same representation used for offline startup.
   std::string saved;

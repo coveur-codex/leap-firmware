@@ -57,6 +57,8 @@ static String gameTitle(const String &id) {
     return "Breakout";
   if (id == "pfuetzenpost")
     return "Pfützenpost";
+  if (id == "water_sort")
+    return "Kipp & Kork";
   if (id == "dice")
     return "Würfeln";
   if (id == "hot_potato")
@@ -1207,7 +1209,7 @@ void Ui::render() {
   }
   if (!locked && !menu && gameOpen &&
       (game.isPet() || game.isSnakeMultiplayer() || game.isConnectFour() || game.isKitchen() || game.isCrabJourney() ||
-       game.isDragonRun() || game.isMathLab() || game.isRangierwerk() || game.isDiceGame())) {
+       game.isDragonRun() || game.isMathLab() || game.isRangierwerk() || game.isDiceGame() || game.isWaterSort())) {
     canvas->flush();
     return;
   }
@@ -1298,6 +1300,14 @@ void Ui::handleInput(const InputEvent &e) {
   }
   if (!locked && !menu && gameOpen && game.isCrabJourney() && game.crabInput(e))
     return;
+  if (!locked && !menu && gameOpen && game.isWaterSort() && !e.longPress &&
+      (e.right || e.key == Key::Center)) {
+    if (game.waterSortInput(e)) {
+      game.close();
+      gameOpen = false;
+    }
+    return;
+  }
   if (!locked && !menu && gameOpen && game.isDiceGame() && !e.longPress &&
       (e.right || e.key == Key::Center)) {
     if (game.diceInput(e)) {
@@ -1742,7 +1752,7 @@ void Ui::tick() {
                            : gameOpen && game.isDragonRun()     ? DragonRun::FrameMs
                            : gameOpen && game.isCrabJourney()   ? CrabJourney::FrameMs
                            : gameOpen && ((game.isPondPost() && game.pondAnimating()) ||
-                                          game.diceAnimating()) ? 40
+                                          game.diceAnimating() || game.waterSortAnimating()) ? 40
                            : rangierwerkVisible()              ? 45
                                                                 : 100;
   bool animatedGame = frameInterval < 100;

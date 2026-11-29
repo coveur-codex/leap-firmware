@@ -11,6 +11,28 @@ Konfiguration schließt beim Sync ein laufendes Spiel und übernimmt die neue Au
 Die Spielprogramme und lokalen Spielstände bleiben erhalten. Homeserver und
 Firmware zusammen aktualisieren: ältere Server führen Küche und Krabbenreise nicht in der Liste.
 
+## Kipp & Kork (1.15.0)
+
+Im Home Server ab 1.14.0 unter **Gerät → Spiele** „Kipp & Kork“ freigeben und den LEAP
+synchronisieren. Die Firmware bringt 30 Rätsel pro Schwierigkeit mit. Leicht
+beginnt mit zwei Farben, Mittel mit drei, Knifflig mit vier. Jeweils nach zehn
+Runden ändern sich Farben, Schichtung oder der freie Platz. Die letzten
+kniffligen Rätsel verteilen den freien Platz auf mehrere teilweise gefüllte
+Flaschen.
+
+Mit dem rechten Schalter wählt Links/Rechts eine Flasche, Hoch hebt sie an
+oder setzt sie wieder ab, Runter gießt in die markierte Zielflasche. Zulässig
+sind leere Ziele und Ziele mit derselben obersten Farbe und ausreichend Platz
+für mindestens eine Schicht. Es fließen so viele gleiche Schichten wie möglich.
+Volle einfarbige Flaschen werden verkorkt. Rechts Mitte öffnet das Menü für
+Rückgängig, Rundenneustart und Schwierigkeitswechsel. Links Mitte führt zurück.
+
+Runde, Flascheninhalt und bis zu 24 Rückgängig-Schritte werden pro Schwierigkeit
+lokal in NVS gespeichert. Ein letzter Guss speichert bereits die nächste Runde.
+Nach dem Konfigurationssync läuft das Einzelspiel vollständig offline. Test
+auf echter Hardware: Schichten, Muster und Korken bei sieben Flaschen prüfen,
+schnell hintereinander gießen und nach einem Ausschalten dieselbe Runde fortsetzen.
+
 ## Würfeln (1.14.0)
 
 Im Geräteeditor ab Homeserver 1.13.0 unter „Spiele“ freigeben. Nach der

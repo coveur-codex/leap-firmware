@@ -12,6 +12,7 @@
 namespace leap {
 void Games::begin() {
   gamePrefs.begin("leap-games", false);
+  waterSort.load(gamePrefs);
   uint8_t kitchenBytes[KitchenState::SaveSize];
   size_t kitchenSize = gamePrefs.getBytesLength("kitchen");
   if ((kitchenSize == sizeof(kitchenBytes) || kitchenSize == KitchenState::LegacySaveSize) &&
@@ -170,6 +171,8 @@ String Games::petBlob(const String &path) const {
   return "";
 }
 void Games::close() {
+  if (opened && isWaterSort())
+    waterSort.close(gamePrefs, millis());
   if (isPondPost())
     pondPost.close();
   if (isRangierwerk())
@@ -199,6 +202,8 @@ void Games::start(const String &id) {
   if (opened)
     close();
   kind = id;
+  if (isWaterSort())
+    waterSort.open();
   if (isPondPost())
     pondPost.open();
   if (isDiceGame())
@@ -262,7 +267,7 @@ void Games::input(Key key) {
     pondPost.input(key, millis());
     return;
   }
-  if (isMathLab() || isDiceGame())
+  if (isMathLab() || isDiceGame() || isWaterSort())
     return;
   if (isDragonRun() || isFallBlocks() || isRangierwerk() || isLocalArcade())
     return; // These games use the full event.
@@ -409,6 +414,7 @@ int Games::fourPlayer() const {
   return -1;
 }
 void Games::tick() {
+  waterSort.tick(gamePrefs, millis());
   uint32_t now = millis();
   if (opened && isPondPost()) {
     pondPost.tick(now);
@@ -554,6 +560,10 @@ void Games::tick() {
   }
 }
 void Games::draw(Arduino_GFX &gfx, int left, int top, uint16_t accent) {
+  if (isWaterSort()) {
+    waterSort.draw(gfx, left, accent, millis());
+    return;
+  }
   if (isPondPost()) {
     pondPost.draw(gfx, accent, millis());
     return;
