@@ -440,7 +440,117 @@ static void testLocalArcade() {
   assert(!game.active());
 }
 
+static void testWaterSort() {
+  constexpr const char *key = "leap-gameswater-easy";
+  Games game;
+  game.begin();
+  game.start("water_sort");
+  assert(game.active() && game.isWaterSort());
+  auto press = [&](Key key, bool right = true, bool repeat = false) {
+    InputEvent event{right, key, false};
+    event.repeated = repeat;
+    return game.waterSortInput(event);
+  };
+  auto saved = [&] {
+    water_sort::Progress progress;
+    const auto &bytes = Preferences::bytes[key];
+    assert(progress.decode(0, bytes.data(), bytes.size()));
+    return progress;
+  };
+  press(Key::Center); // Leicht, Runde 1.
+  press(Key::Up);
+  press(Key::Up, true, true);
+  press(Key::Down); // Pour into self.
+  assert(!Preferences::writes[key]);
+  press(Key::Right);
+  press(Key::Down); // Full destination.
+  assert(!Preferences::writes[key]);
+  press(Key::Right);
+  press(Key::Down);
+  assert(game.waterSortAnimating() && saved().board.bottles[2] == 0x22);
+  press(Key::Down); // Animation locks the right controls.
+  assert(Preferences::writes[key] == 1);
+  for (int i = 0; i < 15; ++i) {
+    Arduino_GFX gfx;
+    gfx.recordAll = gfx.recordTextBounds = true;
+    game.draw(gfx, 94, 10);
+    for (const auto &rect : gfx.rects)
+      assert(rect.x >= 86 && rect.x + rect.w <= 428 && rect.y >= 0 && rect.y + rect.h <= 142);
+    fakeNow += 40;
+    game.tick();
+  }
+  assert(!game.waterSortAnimating());
+  press(Key::Center);
+  press(Key::Down);
+  press(Key::Center); // Undo.
+  assert(saved().undoCount == 0 && saved().board.bottles[2] == 0);
+
+  // A missed NVS write is retried with the current board.
+  press(Key::Left);
+  press(Key::Left);
+  press(Key::Up);
+  press(Key::Right);
+  press(Key::Right);
+  Preferences::failWrites = true;
+  press(Key::Down);
+  assert(saved().undoCount == 0);
+  Preferences::failWrites = false;
+  fakeNow += 5000;
+  game.tick();
+  assert(saved().undoCount == 1);
+
+  // Resume in a fresh instance from the move that was written.
+  game.close();
+  Games reboot;
+  reboot.begin();
+  reboot.start("water_sort");
+  auto move = [&](Key next) { reboot.waterSortInput({true, next, false}); };
+  move(Key::Center);
+  move(Key::Right);
+  move(Key::Up);
+  move(Key::Left);
+  move(Key::Down); // Cork the first bottle.
+  assert(saved().board.bottles[0] == 0x1111);
+  fakeNow += 740;
+  reboot.tick();
+  move(Key::Right);
+  move(Key::Right);
+  move(Key::Up);
+  move(Key::Left);
+  move(Key::Down);
+  assert(saved().round == 1 && saved().undoCount == 0);
+  assert(reboot.waterSortAnimating());
+  assert(!reboot.waterSortInput({false, Key::Center, false})); // Leave mid-animation.
+  move(Key::Center);
+  Arduino_GFX gfx;
+  reboot.draw(gfx, 94, 10);
+  assert(gfx.text.find("Runde 2/30") != std::string::npos);
+
+  move(Key::Center);
+  move(Key::Down);
+  move(Key::Down);
+  move(Key::Center); // Ask before restarting this round.
+  const auto writes = Preferences::writes[key];
+  move(Key::Center); // Default is "Nein".
+  assert(Preferences::writes[key] == writes);
+  move(Key::Center);
+  move(Key::Right);
+  move(Key::Center);
+  assert(Preferences::writes[key] == writes + 1 && saved().round == 1);
+
+  assert(!reboot.waterSortInput({false, Key::Center, false}));
+  move(Key::Down); // Switch to Mittel without losing the Leicht checkpoint.
+  move(Key::Center);
+  gfx.text.clear();
+  reboot.draw(gfx, 94, 10);
+  assert(gfx.text.find("Mittel  |  Runde 1/30") != std::string::npos && saved().round == 1);
+  assert(!reboot.waterSortInput({false, Key::Center, false}));
+  assert(reboot.waterSortInput({false, Key::Center, false}));
+  reboot.close();
+  fakeNow = 0;
+}
 int main() {
+  testWaterSort();
   testLocalArcade();
   testPondPost();
   testDiceGame();

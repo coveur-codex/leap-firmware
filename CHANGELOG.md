@@ -1,3 +1,10 @@
+# 1.15.0 – Kipp & Kork
+
+- Offline-Wassersortierspiel mit drei Schwierigkeitsgraden und je 30 Rätseln.
+- Gießen und Verkorken sind animiert. Die Steuerung nutzt den rechten Schalter.
+- Laufende Runden und Rückgängig-Schritte werden je Schwierigkeit lokal gespeichert.
+- Freigabe pro Gerät ab Home Server 1.14.0.
+
 # 1.14.0 – Würfeln
 
 - Offline unter „Spiele“ mit ein bis fünf W6, W3, Lotti Karotti, Münze,

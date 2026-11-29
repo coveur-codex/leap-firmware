@@ -1,5 +1,6 @@
 #pragma once
 #include "GameRules.h"
+#include "WaterSortGame.h"
 #include "SnakeMultiplayer.h"
 #include "MathLab.h"
 #include "KitchenEditor.h"
@@ -42,6 +43,7 @@ class Games {
   Rangierwerk rangierwerk;
   PondPost pondPost;
   DiceGame diceGame;
+  WaterSortGame waterSort;
   Minesweeper minesweeper;
   Breakout breakout;
   void drawMinesweeper(Arduino_GFX &gfx, int left, int top, uint16_t accent) const;
@@ -108,6 +110,11 @@ public:
   bool dragonInput(const InputEvent &event);
   bool isPondPost() const { return kind == "pfuetzenpost"; }
   bool pondAnimating() const { return pondPost.animating(); }
+  bool isWaterSort() const { return kind == "water_sort"; }
+  bool waterSortAnimating() const { return opened && isWaterSort() && waterSort.animating(); }
+  bool waterSortInput(const InputEvent &event) {
+    return opened && isWaterSort() && waterSort.input(event, gamePrefs, millis());
+  }
   bool isDiceGame() const { return kind == "dice"; }
   bool diceAnimating() const { return opened && isDiceGame() && diceGame.animating(); }
   bool diceInput(const InputEvent &event) { return opened && isDiceGame() && diceGame.input(event, millis()); }
