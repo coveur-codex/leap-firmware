@@ -1,6 +1,7 @@
 #pragma once
 #include "GameRules.h"
 #include "WaterSortGame.h"
+#include "Roulette.h"
 #include "SnakeMultiplayer.h"
 #include "MathLab.h"
 #include "KitchenEditor.h"
@@ -77,6 +78,7 @@ class Games {
   uint32_t kitchenSavedAt = 0;
   void saveKitchen();
   Preferences gamePrefs;
+  RouletteGame roulette;
   uint32_t petLast = 0, petSavedAt = 0, actionAt = 0;
   bool petDirty = false;
   int petAction = -1, highscore = 0;
@@ -94,6 +96,8 @@ public:
   void avatarPackage(const String &id, int version, JsonVariantConst manifest);
   void start(const String &id);
   void close();
+  bool isRoulette() const { return kind == "roulette"; }
+  bool rouletteInput(const InputEvent &event) { return roulette.input(event, gamePrefs, millis()); }
   bool isPet() const {
     return kind == "tamagotchi";
   }

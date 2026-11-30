@@ -41,6 +41,8 @@ static String gameTitle(const String &id) {
     return "Krabbenreise";
   if (id == "kitchen")
     return "Meine Küche";
+  if (id == "roulette")
+    return "Roulette";
   if (id == "connect_four")
     return "Vier Gewinnt";
   if (id == "tamagotchi")
@@ -1189,6 +1191,11 @@ void Ui::render() {
   chill.close();
   if (!locked && !menu && !pages.empty() && pages[page].id == "communication")
     communication.markRead();
+  if (!locked && !menu && gameOpen && game.isRoulette()) {
+    game.draw(*canvas, 0, 0, Accent);
+    canvas->flush();
+    return;
+  }
   canvas->fillScreen(Background);
   sidebar();
   if (locked) {
@@ -1265,6 +1272,13 @@ void Ui::handleInput(const InputEvent &e) {
       int key = int(e.key);
       int pin = e.right ? deviceSettings.rightKeys[key] : deviceSettings.leftKeys[key];
       diagnosticLastKey = String(e.right ? "R " : "L ") + DiagnosticKeys[key] + ":" + String(pin);
+    }
+    return;
+  }
+  if (!locked && !menu && gameOpen && game.isRoulette() && !e.longPress) {
+    if (game.rouletteInput(e)) {
+      game.close();
+      gameOpen = false;
     }
     return;
   }
