@@ -12,6 +12,7 @@
 namespace leap {
 void Games::begin() {
   gamePrefs.begin("leap-games", false);
+  roulette.begin(gamePrefs);
   waterSort.load(gamePrefs);
   uint8_t kitchenBytes[KitchenState::SaveSize];
   size_t kitchenSize = gamePrefs.getBytesLength("kitchen");
@@ -171,6 +172,7 @@ String Games::petBlob(const String &path) const {
   return "";
 }
 void Games::close() {
+  if (isRoulette()) roulette.close();
   if (opened && isWaterSort())
     waterSort.close(gamePrefs, millis());
   if (isPondPost())
@@ -202,6 +204,7 @@ void Games::start(const String &id) {
   if (opened)
     close();
   kind = id;
+  if (isRoulette()) roulette.start();
   if (isWaterSort())
     waterSort.open();
   if (isPondPost())
@@ -416,6 +419,10 @@ int Games::fourPlayer() const {
 void Games::tick() {
   waterSort.tick(gamePrefs, millis());
   uint32_t now = millis();
+  if (opened && isRoulette()) {
+    roulette.tick(now);
+    return;
+  }
   if (opened && isPondPost()) {
     pondPost.tick(now);
     return;
@@ -560,6 +567,10 @@ void Games::tick() {
   }
 }
 void Games::draw(Arduino_GFX &gfx, int left, int top, uint16_t accent) {
+  if (isRoulette()) {
+    roulette.draw(gfx, accent, millis());
+    return;
+  }
   if (isWaterSort()) {
     waterSort.draw(gfx, left, accent, millis());
     return;

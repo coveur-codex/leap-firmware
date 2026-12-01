@@ -1,3 +1,10 @@
+# 1.16.0 – Roulette
+
+- Europäisches Roulette mit kompaktem Radausschnitt links, Setzfeld und Chipwahl.
+- Solo funktioniert offline. Das lokale Guthaben lässt sich per Menü zurücksetzen.
+- Zwei bis vier LEAPs teilen einen Tisch. Der Home Server bestimmt die Gewinnzahl und rechnet die Einsätze ab.
+- Freigabe pro Gerät ab Home Server 1.15.0.
+
 # 1.15.0 – Kipp & Kork
 
 - Offline-Wassersortierspiel mit drei Schwierigkeitsgraden und je 30 Rätseln.

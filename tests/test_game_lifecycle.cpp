@@ -9,6 +9,11 @@
 #include <iostream>
 using namespace leap;
 namespace leap {
+bool startRouletteNetwork() { return false; }
+void closeRouletteNetwork() {}
+bool pollRouletteNetwork(RouletteSnapshot &) { return false; }
+void sendRouletteCommand(RouletteAction, uint32_t, uint8_t, uint8_t) {}
+
 DeviceSettings deviceSettings;
 FourMultiplayer fourMultiplayer;
 static bool fourQueued=false, fourStarted=false;
@@ -1311,6 +1316,49 @@ int main() {
   assert(gfx.text.find("Hunger") != std::string::npos);
   petGame.close();
   assert(savedPet().food < 55);
+  // Solo commits only settled rounds, survives reboot, and resets explicitly.
+  Games roulette;
+  const char *soloKey = "leap-gamesroulette-solo";
+  Preferences::ints[soloKey] = 125;
+  roulette.begin();
+  roulette.start("roulette");
+  roulette.rouletteInput({true, Key::Center, false}); // Solo.
+  roulette.rouletteInput({true, Key::Center, false}); // Ten on 3.
+  assert(Preferences::ints[soloKey] == 125);
+  fakeRandom = 3;
+  Preferences::failWrites = true;
+  roulette.rouletteInput({false, Key::Up, false});
+  assert(Preferences::ints[soloKey] == 125);
+  Preferences::failWrites = false;
+  fakeRandom = 3;
+  roulette.rouletteInput({false, Key::Up, false});
+  assert(Preferences::ints[soloKey] == 475);
+  fakeNow += 2200;
+  roulette.tick();
+  gfx.text.clear();
+  gfx.recordAll = gfx.recordTextBounds = true;
+  gfx.rects.clear();
+  roulette.draw(gfx, 0, 0);
+  assert(gfx.text.find("Auszahlung 360") != std::string::npos);
+  for (auto r : gfx.rects)
+    assert(r.x >= 0 && r.y >= 0 && r.x + r.w <= 428 && r.y + r.h <= 142);
+  gfx.recordAll = gfx.recordTextBounds = false;
+  roulette.close();
+  Games reopened;
+  reopened.begin();
+  reopened.start("roulette");
+  gfx.text.clear();
+  reopened.draw(gfx, 0, 0);
+  assert(gfx.text.find("475") != std::string::npos);
+  reopened.rouletteInput({true, Key::Down, false});
+  reopened.rouletteInput({true, Key::Down, false});
+  reopened.rouletteInput({true, Key::Center, false}); // Confirm screen.
+  reopened.rouletteInput({true, Key::Center, false}); // Default: no.
+  assert(Preferences::ints[soloKey] == 475);
+  reopened.rouletteInput({true, Key::Center, false});
+  reopened.rouletteInput({true, Key::Right, false});
+  reopened.rouletteInput({true, Key::Center, false});
+  assert(Preferences::ints[soloKey] == 1000);
   std::cout << "PASS: real Games actions, four animation frames, timed reset, Preferences "
                "restart/corruption, Snake exit and highscore\n";
 }

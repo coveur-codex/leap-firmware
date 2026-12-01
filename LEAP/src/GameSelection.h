@@ -8,7 +8,7 @@ inline bool builtInGame(const std::string &id) {
   for (const char *known : {"hot_potato", "simon_motion", "tilt_maze", "kitchen",
                             "snake", "connect_four", "tamagotchi", "crab_journey", "dragon_run",
                             "math_lab", "fall_blocks", "rangierwerk", "minesweeper", "breakout", "pfuetzenpost", "dice",
-                            "water_sort"})
+                            "water_sort", "roulette"})
     if (id == known)
       return true;
   return false;
