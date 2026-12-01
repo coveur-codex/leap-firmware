@@ -387,7 +387,7 @@ void RouletteGame::draw(Arduino_GFX &gfx, uint16_t accent, uint32_t now) const {
     text(gfx, ChipLeft + 3, 108, "Feld");
     integer(gfx, ChipLeft + 3, 121, selected, Gold);
   }
-  char status[49];
+  char status[64];
   if (online && !table.online)
     snprintf(status, sizeof(status), "%s", table.phase == RoulettePhase::Failed ?
              "Server nicht erreichbar. R OK: zurück" : "Verbinde mit Home Server …");
@@ -406,12 +406,12 @@ void RouletteGame::draw(Arduino_GFX &gfx, uint16_t accent, uint32_t now) const {
   else if (online || stake || number < 0) {
     const uint32_t passed = now - receivedAt;
     if (online) {
-      const auto seconds = static_cast<unsigned long>(
-          passed < table.remaining ? (table.remaining - passed + 999) / 1000 : 0);
+      const unsigned seconds = std::min<uint32_t>(
+          passed < table.remaining ? (table.remaining - passed + 999) / 1000 : 0, 30);
       if (ready)
-        snprintf(status, sizeof(status), "%lus Bereit. Warte auf Mitspieler.", seconds);
+        snprintf(status, sizeof(status), "%us Bereit. Warte auf Mitspieler.", seconds);
       else
-        snprintf(status, sizeof(status), "%lus R OK setzen | L ^ %s, <> Chip, v zurück",
+        snprintf(status, sizeof(status), "%us R OK setzen | L ^ %s, <> Chip, v zurück",
                  seconds, table.count == 1 ? "drehen" : "bereit");
     } else
       snprintf(status, sizeof(status), "Einsatz %d | L hoch: drehen | R OK: setzen", stake);
