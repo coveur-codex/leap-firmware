@@ -1,3 +1,8 @@
+# 1.16.1 – Roulette mit LEAP-Seitenleiste
+
+- Avatar und Uhr bleiben beim Roulette sichtbar. Der Radausschnitt zeigt eine Kugellaufbahn.
+- Ein einzelnes LEAP kann am Online-Tisch ab Home Server 1.15.1 direkt spielen.
+
 # 1.16.0 – Roulette
 
 - Europäisches Roulette mit kompaktem Radausschnitt links, Setzfeld und Chipwahl.

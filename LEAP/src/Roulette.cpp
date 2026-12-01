@@ -3,6 +3,7 @@
 #include "DisplayText.h"
 #include <Preferences.h>
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 
 namespace leap {
@@ -12,6 +13,13 @@ constexpr int Wheel[] = {0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11,
 constexpr uint16_t Green = 0x0549, Red = 0xa945, Black = 0x18e4, Felt = 0x0329;
 constexpr uint16_t Gold = 0xf64c, White = 0xffff, Background = 0x0945, SoloChip = 0xfdb3;
 constexpr uint32_t SpinMs = 2200;
+constexpr int SidebarWidth = 86, WheelLeft = SidebarWidth + 2, WheelCenterY = 62;
+constexpr int TableLeft = 136, StatusLeft = 137, ChipLeft = 380;
+
+int rimEdge(int radius, int y) {
+  const int dy = y - WheelCenterY;
+  return int(std::sqrt(float(radius * radius - dy * dy))) - 26;
+}
 
 uint16_t pocketColor(int number) {
   return number == 0 ? Green : rouletteRed(number) ? Red : Black;
@@ -240,45 +248,70 @@ void RouletteGame::drawWheel(Arduino_GFX &gfx, uint32_t now) const {
     const float remaining = std::max(0.0f, 1.0f - float(now - spinningAt) / SpinMs);
     index = (index + 111 - int(100 * remaining * remaining)) % 37;
   }
-  gfx.fillRect(0, 7, 64, 117, 0x21c8);
+  constexpr uint16_t Rim = 0xc44a, RimLight = 0xf6d0, Track = 0x3128, Wood = 0x7206;
+  for (int y = 12; y <= 112; ++y) {
+    const int outer = rimEdge(72, y), lip = rimEdge(69, y);
+    const int track = rimEdge(62, y), pockets = rimEdge(59, y);
+    gfx.drawFastHLine(WheelLeft, y, outer + 1, Rim);
+    gfx.drawFastHLine(WheelLeft, y, lip + 1, Track);
+    gfx.drawFastHLine(WheelLeft, y, track + 1, Wood);
+    gfx.drawPixel(WheelLeft + outer, y, RimLight);
+    gfx.drawPixel(WheelLeft + track, y, RimLight);
+    if (y < 15 || y >= 110)
+      continue;
+    const int row = (y - 15) / 19 - 2;
+    const int pocket = Wheel[(index + row + 37) % 37];
+    const uint16_t color = (y - 15) % 19 == 0 ? Rim : pocketColor(pocket);
+    gfx.drawFastHLine(WheelLeft, y, pockets + 1, color);
+  }
   for (int row = -2; row <= 2; ++row) {
     const int pocket = Wheel[(index + row + 37) % 37];
-    const int left = row * row * 5;
-    const int y = 57 + row * 19;
-    gfx.fillRoundRect(0, y, 52 - left, 18, 4, pocketColor(pocket));
-    integer(gfx, 29 - left, y + 5, pocket);
+    const int y = WheelCenterY + row * 19;
+    const int labelWidth = pocket >= 10 ? 12 : 6;
+    integer(gfx, WheelLeft + (rimEdge(59, y) + 1 - labelWidth) / 2, y - 4, pocket);
   }
-  gfx.drawLine(56, 61, 50, 66, Gold);
-  gfx.drawLine(50, 66, 56, 71, Gold);
-  if (spinning || number >= 0)
-    gfx.fillCircle(43, 66, 3, White);
+  gfx.drawLine(WheelLeft + 45, 59, WheelLeft + 41, 62, Gold);
+  gfx.drawLine(WheelLeft + 41, 62, WheelLeft + 45, 65, Gold);
+  if (spinning || number >= 0) {
+    int y = WheelCenterY, x = rimEdge(57, WheelCenterY) - 1;
+    if (spinning) {
+      const float t = std::min(float(now - spinningAt) / SpinMs, 1.0f);
+      const float onTrack = std::min(t / 0.8f, 1.0f);
+      y += int(36 * std::sin((1.0f - onTrack) * (1.0f - onTrack) * 21.99f));
+      const int groove = rimEdge(66, y);
+      const float drop = std::max(0.0f, (t - 0.8f) / 0.2f);
+      x = groove + int((x - groove) * drop);
+    }
+    gfx.fillCircle(WheelLeft + x, y, 3, 0xbdf7);
+    gfx.drawPixel(WheelLeft + x - 1, y - 1, White);
+  }
   if (number >= 0 && !spinning) {
-    gfx.fillRoundRect(7, 112, 47, 21, 4, pocketColor(number));
-    integer(gfx, number >= 10 ? 18 : 24, 115, number, White, 2);
+    gfx.fillRoundRect(WheelLeft + 2, 116, 44, 21, 4, pocketColor(number));
+    integer(gfx, WheelLeft + (number >= 10 ? 12 : 18), 119, number, White, 2);
   }
 }
 
 void RouletteGame::draw(Arduino_GFX &gfx, uint16_t accent, uint32_t now) const {
-  gfx.fillScreen(Background);
+  gfx.fillRect(SidebarWidth, 0, 428 - SidebarWidth, 142, Background);
   drawWheel(gfx, now);
   if (mode == Mode::Menu || mode == Mode::Reset) {
-    text(gfx, 84, 11, "Roulette", Gold, 2);
+    text(gfx, 148, 11, "Roulette", Gold, 2);
     if (mode == Mode::Reset) {
-      text(gfx, 84, 42, "Solo-Guthaben auf 1000 Chips zurücksetzen?");
-      text(gfx, 84, 67, resetYes ? "  Nein     > Ja" : "> Nein       Ja");
+      text(gfx, 148, 42, "Solo-Guthaben auf 1000 Chips zurücksetzen?");
+      text(gfx, 148, 67, resetYes ? "  Nein     > Ja" : "> Nein       Ja");
       if (saveFailed)
-        text(gfx, 84, 87, "Speichern fehlgeschlagen", Gold);
-      text(gfx, 84, 119, "R: wählen / OK    L OK: zurück");
+        text(gfx, 148, 87, "Speichern fehlgeschlagen", Gold);
+      text(gfx, 148, 119, "R: wählen / OK    L OK: zurück");
     } else {
       const char *labels[] = {"Einzelspieler", "Multiplayer", "Solo-Guthaben zurücksetzen"};
       for (int i = 0; i < 3; ++i) {
         if (i == option)
-          gfx.fillRoundRect(80, 36 + i * 22, 214, 18, 4, accent);
-        text(gfx, 86, 41 + i * 22, labels[i], i == option ? contrastInk(accent) : White);
+          gfx.fillRoundRect(144, 36 + i * 22, 206, 18, 4, accent);
+        text(gfx, 151, 41 + i * 22, labels[i], i == option ? contrastInk(accent) : White);
       }
-      integer(gfx, 323, 45, balance, Gold);
-      text(gfx, 323, 59, "Solo-Chips");
-      text(gfx, 84, 119, "R: wählen / OK    L OK: Spiele");
+      integer(gfx, 371, 45, balance, Gold);
+      text(gfx, 371, 59, "Chips");
+      text(gfx, 148, 119, "R: wählen / OK    L OK: Spiele");
     }
     return;
   }
@@ -287,80 +320,81 @@ void RouletteGame::draw(Arduino_GFX &gfx, uint16_t accent, uint32_t now) const {
   const bool ready = online && table.me >= 0 && table.players[table.me].ready;
   const uint16_t chipColor = online && table.me >= 0 ? table.players[table.me].color : SoloChip;
   const int available = online ? table.balance : balance - (spinning ? 0 : stake);
-  gfx.fillRoundRect(66, 6, 299, 112, 4, Felt);
+  gfx.fillRoundRect(TableLeft, 6, 242, 106, 4, Felt);
   for (int row = 0; row < 5; ++row) {
     for (int col = 0; col <= horizontalLimit(row); ++col) {
       if (col == 0 && row > 0 && row < 3)
         continue;
       const int target = row == 3 ? 40 + col : row == 4 ? 43 + col :
                          col == 0 ? 0 : col == 13 ? 39 - row : 3 * col - row;
-      const int w = row < 3 ? 21 : row == 3 ? 91 : 45;
-      const int left = 69 + (row < 3 ? col * w : 21 + col * w);
-      const int top = 9 + row * 21;
-      const int h = target == 0 ? 62 : 20;
+      const int pitch = row < 3 ? 17 : row == 3 ? 74 : 37;
+      const int left = TableLeft + 3 + col * pitch + (row < 3 ? 0 : 17);
+      const int w = target >= 37 && target <= 39 ? 19 : pitch;
+      const int top = 9 + row * 20;
+      const int h = target == 0 ? 59 : 19;
       const bool selected = col == x && (row == y || (target == 0 && y < 3));
       const uint16_t fill = target <= 36 ? pocketColor(target) : target == 45 ? Red : target == 46 ? Black : Green;
       gfx.fillRect(left, top, w - 1, h, fill);
       if (selected)
         gfx.drawRect(left, top, w - 1, h, Gold);
       if (target <= 36)
-        integer(gfx, left + (target < 10 ? 7 : 4), top + (target == 0 ? 25 : 2), target);
+        integer(gfx, left + (target < 10 ? 5 : 2), top + (target == 0 ? 25 : 2), target);
       else if (target <= 39)
-        text(gfx, left + 1, top + 2, "2:1");
+        text(gfx, left, top + 2, "2:1");
       else {
-        const char *labels[] = {"1-12", "13-24", "25-36", "1-18", "Gerade", "Rot", "Schwarz", "Unger.", "19-36"};
+        const char *labels[] = {"1-12", "13-24", "25-36", "1-18", "Ger.", "Rot", "Schw.", "Ung.", "19-36"};
         text(gfx, left + 3, top + 2, labels[target - 40]);
       }
       if (!online && localBets[target]) {
         gfx.fillRect(left + 1, top + h - 9, w - 3, 8, chipColor);
-        if (localBets[target] < 1000 || w > 26)
+        if (localBets[target] < 100 || w > 26)
           integer(gfx, left + 2, top + h - 9, localBets[target], contrastInk(chipColor));
       }
       if (online) {
         for (int player = 0; player < table.count; ++player) {
           if (table.players[player].bets[target])
-            gfx.fillRect(left + 2 + player * 4, top + h - 7, 3, 5, table.players[player].color);
+            gfx.fillRect(left + 1 + player * 4, top + h - 7, 3, 5, table.players[player].color);
         }
       }
     }
   }
 
-  text(gfx, 372, 7, online ? "Bank" : "Solo", Gold);
+  text(gfx, ChipLeft + 4, 7, online ? "Bank" : "Solo", Gold);
   if (!online || table.me >= 0)
-    integer(gfx, 372, 20, available);
+    integer(gfx, ChipLeft + 4, 20, available);
   for (int denomination = 0; denomination < 5; ++denomination) {
     const int top = 34 + 14 * denomination;
     if (denomination == chip)
-      gfx.drawRect(367, top - 1, 54, 13, Gold);
-    gfx.fillRoundRect(372, top, 36, 11, 5, chipColor);
-    integer(gfx, 378, top + 2, RouletteChips[denomination], contrastInk(chipColor));
+      gfx.drawRect(ChipLeft, top - 1, 45, 13, Gold);
+    gfx.fillRoundRect(ChipLeft + 4, top, 36, 11, 5, chipColor);
+    integer(gfx, ChipLeft + 10, top + 2, RouletteChips[denomination], contrastInk(chipColor));
   }
   if (online) {
     for (int i = 0; i < table.count; ++i) {
-      const int left = 68 + i * 73;
+      const int left = StatusLeft + i * 60;
       gfx.fillRect(left, 122, 5, 7, table.players[i].color);
-      char label[13];
+      char label[10];
       const int amount = table.players[i].bets[field()];
       if (amount)
-        snprintf(label, sizeof(label), "%.5s %d", table.players[i].name, amount);
+        snprintf(label, sizeof(label), "%.3s %d", table.players[i].name, amount);
       else
-        snprintf(label, sizeof(label), "%.8s%s", table.players[i].name, table.players[i].ready ? "*" : "");
+        snprintf(label, sizeof(label), "%.7s%s", table.players[i].name, table.players[i].ready ? "*" : "");
       text(gfx, left + 8, 122, label);
     }
   }
   if (!online || table.me >= 0) {
     const int selected = online ? table.players[table.me].bets[field()] : localBets[field()];
-    text(gfx, 369, 110, "Feld");
-    integer(gfx, 369, 122, selected, Gold);
+    text(gfx, ChipLeft + 3, 108, "Feld");
+    integer(gfx, ChipLeft + 3, 121, selected, Gold);
   }
-  char status[58];
+  char status[64];
   if (online && !table.online)
     snprintf(status, sizeof(status), "%s", table.phase == RoulettePhase::Failed ?
              "Server nicht erreichbar. R OK: zurück" : "Verbinde mit Home Server …");
   else if (online && table.me < 0)
     snprintf(status, sizeof(status), "Tisch voll. Warte auf einen Platz.");
   else if (online && table.phase == RoulettePhase::Lobby)
-    snprintf(status, sizeof(status), "Warte auf weitere LEAPs. L OK: zurück");
+    snprintf(status, sizeof(status), "Der Tisch wird vorbereitet.");
   else if (spinning)
     snprintf(status, sizeof(status), "Die Kugel rollt …");
   else if (online && table.phase == RoulettePhase::Result)
@@ -371,17 +405,20 @@ void RouletteGame::draw(Arduino_GFX &gfx, uint16_t accent, uint32_t now) const {
     snprintf(status, sizeof(status), "%s", table.error[0] == 'b' ? "Zu wenig Guthaben." : "Einsatz nicht möglich.");
   else if (online || stake || number < 0) {
     const uint32_t passed = now - receivedAt;
-    if (online)
-      snprintf(status, sizeof(status), "%lus  %s", (unsigned long)
-               (passed < table.remaining ? (table.remaining - passed + 999) / 1000 : 0),
-               ready ? "Bereit. Warte auf Mitspieler." :
-               "R OK setzen | L <> Chips, v zurück, ^ bereit");
-    else
+    if (online) {
+      const unsigned seconds = std::min<uint32_t>(
+          passed < table.remaining ? (table.remaining - passed + 999) / 1000 : 0, 30);
+      if (ready)
+        snprintf(status, sizeof(status), "%us Bereit. Warte auf Mitspieler.", seconds);
+      else
+        snprintf(status, sizeof(status), "%us R OK setzen | L ^ %s, <> Chip, v zurück",
+                 seconds, table.count == 1 ? "drehen" : "bereit");
+    } else
       snprintf(status, sizeof(status), "Einsatz %d | L hoch: drehen | R OK: setzen", stake);
   } else
     snprintf(status, sizeof(status), "Auszahlung %d | R OK: neu setzen", payout);
-  text(gfx, 68, 132, status);
+  text(gfx, StatusLeft, 132, status);
   if (!online && !spinning && !saveFailed)
-    text(gfx, 68, 121, "L links/rechts: Chip    L runter: rückgängig");
+    text(gfx, StatusLeft, 121, "L links/rechts: Chip    L runter: rückgängig");
 }
 } // namespace leap

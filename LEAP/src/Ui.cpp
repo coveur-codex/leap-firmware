@@ -1191,11 +1191,6 @@ void Ui::render() {
   chill.close();
   if (!locked && !menu && !pages.empty() && pages[page].id == "communication")
     communication.markRead();
-  if (!locked && !menu && gameOpen && game.isRoulette()) {
-    game.draw(*canvas, 0, 0, Accent);
-    canvas->flush();
-    return;
-  }
   canvas->fillScreen(Background);
   sidebar();
   if (locked) {
@@ -1216,7 +1211,7 @@ void Ui::render() {
   }
   if (!locked && !menu && gameOpen &&
       (game.isPet() || game.isSnakeMultiplayer() || game.isConnectFour() || game.isKitchen() || game.isCrabJourney() ||
-       game.isDragonRun() || game.isMathLab() || game.isRangierwerk() || game.isDiceGame() || game.isWaterSort())) {
+       game.isDragonRun() || game.isMathLab() || game.isRoulette() || game.isRangierwerk() || game.isDiceGame() || game.isWaterSort())) {
     canvas->flush();
     return;
   }

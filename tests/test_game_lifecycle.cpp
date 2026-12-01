@@ -1322,6 +1322,16 @@ int main() {
   Preferences::ints[soloKey] = 125;
   roulette.begin();
   roulette.start("roulette");
+  auto drawRoulette = [&](Games &game) {
+    gfx.text.clear();
+    gfx.recordAll = gfx.recordTextBounds = true;
+    gfx.rects.clear();
+    game.draw(gfx, 94, 10);
+    for (auto r : gfx.rects)
+      assert(r.x >= 86 && r.y >= 0 && r.x + r.w <= 428 && r.y + r.h <= 142);
+    gfx.recordAll = gfx.recordTextBounds = false;
+  };
+  drawRoulette(roulette);
   roulette.rouletteInput({true, Key::Center, false}); // Solo.
   roulette.rouletteInput({true, Key::Center, false}); // Ten on 3.
   assert(Preferences::ints[soloKey] == 125);
@@ -1333,16 +1343,13 @@ int main() {
   fakeRandom = 3;
   roulette.rouletteInput({false, Key::Up, false});
   assert(Preferences::ints[soloKey] == 475);
-  fakeNow += 2200;
+  fakeNow += 650;
   roulette.tick();
-  gfx.text.clear();
-  gfx.recordAll = gfx.recordTextBounds = true;
-  gfx.rects.clear();
-  roulette.draw(gfx, 0, 0);
+  drawRoulette(roulette); // Wheel, rail and ball stay outside the sidebar.
+  fakeNow += 1550;
+  roulette.tick();
+  drawRoulette(roulette);
   assert(gfx.text.find("Auszahlung 360") != std::string::npos);
-  for (auto r : gfx.rects)
-    assert(r.x >= 0 && r.y >= 0 && r.x + r.w <= 428 && r.y + r.h <= 142);
-  gfx.recordAll = gfx.recordTextBounds = false;
   roulette.close();
   Games reopened;
   reopened.begin();
@@ -1353,6 +1360,7 @@ int main() {
   reopened.rouletteInput({true, Key::Down, false});
   reopened.rouletteInput({true, Key::Down, false});
   reopened.rouletteInput({true, Key::Center, false}); // Confirm screen.
+  drawRoulette(reopened);
   reopened.rouletteInput({true, Key::Center, false}); // Default: no.
   assert(Preferences::ints[soloKey] == 475);
   reopened.rouletteInput({true, Key::Center, false});
