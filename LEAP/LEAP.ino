@@ -69,6 +69,7 @@ void setup() {
     settimeofday(&tv, nullptr);
     log("CLOCK", "Restored last known time; power-off duration unknown");
   }
+  network.restoreParentalControls();
   phaseAt = millis();
   bool displayReady = ui.begin(&state);
   Serial.printf("[BOOT] UI ready %lu ms\n", millis() - phaseAt);

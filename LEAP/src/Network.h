@@ -3,6 +3,7 @@
 #include "RoomControls.h"
 #include "Ota.h"
 #include "NetworkProfiles.h"
+#include "ParentalControls.h"
 #include <WiFi.h>
 #include <atomic>
 namespace leap {
@@ -23,6 +24,8 @@ class Network {
   String base;
   int64_t notificationBootEpoch = 0;
   bool newsFetched = false;
+  std::atomic<uint32_t> parentalSettings{ParentalControlsSettings{}.packed()};
+  void pollParentalControls();
   JsonDocument aircraftLive{&jsonRam}, newsLive{&jsonRam};
   void publishNews(JsonDocument &value);
   SemaphoreHandle_t aircraftMutex = nullptr;
@@ -49,6 +52,8 @@ public:
   bool roomCommand(const RoomCommand &cmd);
   bool copyNews(JsonDocument &value);
   bool copyAircraft(JsonDocument &value);
+  void restoreParentalControls();
+  uint32_t parentalControls() const { return parentalSettings.load(); }
   bool begin();
   bool saveWifi(const WifiProfile &p) {
     WifiCommand command; command.profile=p;

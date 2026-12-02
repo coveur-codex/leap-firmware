@@ -7,6 +7,7 @@
 namespace leap {
 class Transport {
 public:
+  explicit Transport(bool diagnostics = true) : diagnostics(diagnostics) {}
   int status = 0;
   String error;
   bool json(const String &path, JsonDocument &response, JsonDocument *body = nullptr, uint32_t timeout = HttpTimeout);
@@ -16,6 +17,7 @@ public:
   static String encode(const String &value);
 
 private:
+  bool diagnostics;
   void report(const char *method, const String &path, int size, bool ok,
               uint32_t started, int socketError, WiFiClientSecure *tls);
   bool open(HTTPClient &http, WiFiClient &plain, std::unique_ptr<WiFiClientSecure> &tls, const String &path);

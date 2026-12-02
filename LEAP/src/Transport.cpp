@@ -78,6 +78,7 @@ bool Transport::read(HTTPClient &http, size_t size,
 }
 void Transport::report(const char *method, const String &path, int size, bool ok,
                        uint32_t started, int socketError, WiFiClientSecure *tls) {
+  if (!diagnostics) return;
   WebSocketEndpoint endpoint;
   webSocketEndpoint(networkProfiles.endpoint().c_str(), endpoint);
   String route = path;

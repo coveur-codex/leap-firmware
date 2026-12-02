@@ -29,17 +29,19 @@ void Chill::save() {
 }
 void Chill::close() {
   save();
-  if (active())
+  if (active() && !builtIn)
     audio.music(MusicProfile::Off);
   photos.close();
   localAlbum = false;
+  builtIn = false;
   sprites.clear();
   package = "";
   version = 0;
   motion.scene = ChillScene::None;
 }
-bool Chill::start(const String &id, int nextVersion, JsonVariantConst manifest, uint32_t now) {
-  if (active() && package == id && version == nextVersion)
+bool Chill::start(const String &id, int nextVersion, JsonVariantConst manifest, uint32_t now,
+                  bool allowBuiltIn) {
+  if (active() && package == id && version == nextVersion && (!builtIn || allowBuiltIn))
     return true;
   close();
   auto def = manifest["definition"];
@@ -49,8 +51,14 @@ bool Chill::start(const String &id, int nextVersion, JsonVariantConst manifest, 
                     : (scene == "loremflickr" || scene == "album") ? ChillScene::Photos
                     : scene == "snow"                              ? ChillScene::Snow
                                                                    : ChillScene::None;
-  if (kind == ChillScene::None || !nextVersion || !validChill(def, manifest["files"]))
-    return false;
+  if (kind == ChillScene::None || !nextVersion || !validChill(def, manifest["files"])) {
+    if (!allowBuiltIn) return false;
+    builtIn = true;
+    package = id;
+    version = nextVersion;
+    motion.reset(ChillScene::Space, 45, now);
+    return true;
+  }
   localAlbum = scene == "album";
   motion.reset(kind, def["slider"]["default"] | 45, now);
   motion.value = kind == ChillScene::Photos
@@ -100,11 +108,12 @@ bool Chill::start(const String &id, int nextVersion, JsonVariantConst manifest, 
   }
   return true;
 }
-bool Chill::input(const InputEvent &event, uint32_t now) {
+bool Chill::input(const InputEvent &event, uint32_t now, bool allowExit) {
   if (event.longPress)
     return false;
   // Both physical centre buttons mean Back; never route them to the slider.
   if (event.key == Key::Center) {
+    if (!allowExit) return false;
     close();
     return true;
   }
@@ -112,7 +121,7 @@ bool Chill::input(const InputEvent &event, uint32_t now) {
     return false;
   int delta = (event.key == Key::Right || event.key == Key::Up) -
               (event.key == Key::Left || event.key == Key::Down);
-  if (motion.input(delta * (motion.scene == ChillScene::Photos ? 15 : 5), now)) {
+  if (motion.input(delta * (motion.scene == ChillScene::Photos ? 15 : 5), now) && !builtIn) {
     dirty = true;
     changedAt = now;
     audio.music(MusicProfile(unsigned(motion.scene)), motion.value);
@@ -136,7 +145,7 @@ void Chill::sprite(Arduino_GFX &gfx, Sprite &s, int x, int y, int width, int hei
                                                    : SpaceBackground;
   f.media->draw(gfx, f.blob, f.path, x, y, width, height, false, bg, true, false, true);
 }
-void Chill::draw(Arduino_GFX &gfx, uint32_t now) {
+void Chill::draw(Arduino_GFX &gfx, uint32_t now, bool showBack) {
   motion.step(now);
   auto scene = motion.scene;
   if (scene == ChillScene::Photos)
@@ -181,7 +190,7 @@ void Chill::draw(Arduino_GFX &gfx, uint32_t now) {
       gfx.drawPixel(int(p.x), int(p.y), color);
   }
   // A small back chevron is the only persistent UI element.
-  if (scene != ChillScene::Photos) {
+  if (showBack && scene != ChillScene::Photos) {
     gfx.drawLine(12, 8, 6, 14, 0x8c71);
     gfx.drawLine(6, 14, 12, 20, 0x8c71);
   }

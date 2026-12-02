@@ -106,6 +106,18 @@ int main(int argc, char **argv) {
   assert(chill.motion.value == 60);
   assert(!chill.start("bad", 1, bad, 3100));
   assert(!chill.active());
+  assert(chill.start("", 0, {}, 3200, true));
+  assert(chill.motion.scene == ChillScene::Space);
+  for (bool right : {false, true}) {
+    assert(!chill.input({right, Key::Center, false}, 3300, false));
+    assert(!chill.input({right, Key::Center, true}, 3400, false));
+    assert(chill.active());
+  }
+  adjust(chill, 5, 3500);
+  chill.draw(gfx, 3600, false);
+  assert(chill.motion.value == 50);
+  chill.close();
+  assert(Preferences::ints.size() == 2);
   // Actual GPIO -> debounced queue -> Chill input. Both centre pins must exit,
   // even with the slider already visible, and save the pending value immediately.
   Input buttons;

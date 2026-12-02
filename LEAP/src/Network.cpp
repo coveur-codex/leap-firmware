@@ -8,10 +8,73 @@
 #include "MemoryUsage.h"
 #include "Protocol.h"
 #include "QuizTracking.h"
+#include "Notifications.h"
 #include <esp_wifi.h>
 #include <sys/time.h>
 namespace leap {
 Network network;
+namespace {
+constexpr char ParentalNamespace[] = "leap-parents";
+constexpr char ParentalKey[] = "policy-v1";
+struct SavedParentalControls {
+  uint32_t policy;
+  char deviceId[sizeof(deviceSettings.deviceId)];
+};
+} // namespace
+
+void Network::restoreParentalControls() {
+  Preferences prefs;
+  if (!prefs.begin(ParentalNamespace, false)) return;
+  SavedParentalControls saved{};
+  if (prefs.getBytesLength(ParentalKey) == sizeof(saved) &&
+      prefs.getBytes(ParentalKey, &saved, sizeof(saved)) == sizeof(saved) &&
+      strncmp(saved.deviceId, deviceSettings.deviceId, sizeof(saved.deviceId)) == 0 &&
+      ParentalControlsSettings::unpack(saved.policy).valid())
+    parentalSettings = saved.policy;
+}
+
+void Network::pollParentalControls() {
+  Transport transport(false);
+  const String endpoint = base + "/parental-controls";
+  uint32_t savedPolicy = parentalControls();
+  for (;;) {
+    uint32_t delayMs = 250;
+    if (WiFi.status() == WL_CONNECTED) {
+      delayMs = 2000;
+      JsonDocument response(&jsonRam);
+      if (transport.json(endpoint, response) &&
+          response["scheduleEnabled"].is<bool>() && response["manualLock"].is<bool>()) {
+        int start = notificationMinutes(response["start"] | "");
+        int end = notificationMinutes(response["end"] | "");
+        ParentalControlsSettings settings{response["scheduleEnabled"].as<bool>(), response["manualLock"].as<bool>(),
+                                          uint16_t(start), uint16_t(end)};
+        if (settings.valid()) {
+          time_t epoch = response["serverTime"] | int64_t(0);
+          if (!timeSynced && epoch > 1700000000) {
+            timeval tv{epoch, 0};
+            if (settimeofday(&tv, nullptr) == 0) timeSynced = true;
+          }
+          uint32_t policy = settings.packed();
+          parentalSettings = policy;
+          if (policy != savedPolicy) {
+            SavedParentalControls saved{};
+            saved.policy = policy;
+            strlcpy(saved.deviceId, deviceSettings.deviceId, sizeof(saved.deviceId));
+            Preferences prefs;
+            if (prefs.begin(ParentalNamespace, false) && prefs.putBytes(ParentalKey, &saved, sizeof(saved)) == sizeof(saved))
+              savedPolicy = policy;
+            else
+              log("PARENT", "Cannot save parental controls for offline use");
+          }
+        }
+      } else if (transport.status == 404) {
+        delayMs = 15000; // Older servers have no parental-control endpoint.
+      }
+    }
+    vTaskDelay(pdMS_TO_TICKS(delayMs));
+  }
+}
+
 void Network::publishNews(JsonDocument &value) {
   if (!aircraftMutex || !notificationBootEpoch) return;
   value["notificationBootEpoch"] = notificationBootEpoch;
@@ -122,8 +185,12 @@ bool Network::begin() {
   requests = xQueueCreate(3, sizeof(KnowledgeRequest));
   if (!requests)
     return false;
-  return xTaskCreatePinnedToCore([](void *p) { static_cast<Network *>(p)->run(); }, "leap-network",
-                                 16384, this, 1, &task, 0) == pdPASS;
+  if (xTaskCreatePinnedToCore([](void *p) { static_cast<Network *>(p)->run(); }, "leap-network",
+                             16384, this, 1, &task, 0) != pdPASS)
+    return false;
+  // Content sync and downloads can block the main network worker for minutes.
+  return xTaskCreatePinnedToCore([](void *p) { static_cast<Network *>(p)->pollParentalControls(); },
+                                 "leap-parents", 10240, this, 1, nullptr, 0) == pdPASS;
 }
 bool Network::knowledge(const String &suffix) {
   if (!requests || suffix.length() > 480 || !suffix.startsWith("/knowledge/"))

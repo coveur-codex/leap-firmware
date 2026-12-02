@@ -5,8 +5,7 @@ Referenz: `leap-homeserver` Commit `8175c9f`, insbesondere `app/api/routes.py`,
 `app/core/pages.py`, `app/core/layout.py`, `app/templates/device_edit.html`, Modelle
 und die Distributions-/Kommunikationstests. Keine zugängliche alte Firmware oder
 weitere LEAP-Chats lagen vor. Die ergänzende Nutzer-Pinliste ist die Hardwarequelle.
-Der Homeserver wurde nicht verändert. Die nachgereichte Nutzerbestätigung
-legt MPU6050 (GPIO17/18) und 80×80-PNG-Avatare fest.
+Die nachgereichte Nutzerbestätigung legt MPU6050 (GPIO17/18) und 80×80-PNG-Avatare fest.
 
 | Bereich | Vertrag und Firmwareverwendung |
 | --- | --- |
@@ -22,6 +21,7 @@ legt MPU6050 (GPIO17/18) und 80×80-PNG-Avatare fest.
 | Recovery | NVS hält OTA-Sync und Zielversion; abweichende laufende Version meldet `rollback` |
 | Content | GET `/sync` als Versionsübersicht, `/news`, `/weather`, `/aircraft`, `/quiz`; Offline-Snapshots |
 | Zeit | `POST /checkin` → UTC `serverTime`; Batterie wird ausgelassen |
+| Elternaufsicht | `GET /parental-controls` → `scheduleEnabled`, `start`, `end` (Europe/Berlin), `manualLock`, `serverTime` (Unix-Sekunden in UTC). Eigener Abruf alle zwei Sekunden bei erreichbarem Homeserver. |
 | Wissen | `/knowledge/search`, `/knowledge/random`, `/knowledge/article/{articleRef}`; Referenz nicht doppelt URL-kodieren |
 | Quiz | Katalogauswahl über `definition.name` bzw. `/quiz.catalogs` und `questions[].catalogId`; `config.mathQuiz` (`operation`, `limit`) für lokale Zufallsaufgaben; `questionsFile`, `q`, vier `a`, `minAge`, `explanation`; Antwort 0 korrekt, UI mischt |
 | Gruppenchat | `communicationEnabled`, Paket `communication-messages`, `messagesFile`; nur freigegebene Vorlagen |
@@ -32,6 +32,13 @@ wechselt erst nach Prüfung des vollständigen gewünschten Paketbestands. Ein
 verlorenes Bestätigungs-HTTP führt nicht zu einer vorschnellen Löschung. Der
 persistierte letzte Asset-Plan wird vor einem neuen Plan nochmals bestätigt, wenn
 sein Inventar aktiv ist; HTTP 404/409 beendet dieses Wiederaufnehmen.
+
+Die Firmware speichert den letzten gültigen Sperrstatus lokal. Bei einem
+aktiven Zeitplan wechselt sie nach einem Neustart ohne bestätigte Uhrzeit
+in den Chill-Modus, bis die Uhrzeit synchronisiert ist. Die Warnungen
+erscheinen im Avatarbereich 15, 5 und 1 Minute vor der geplanten Sperre.
+Eine Sofortsperre greift beim nächsten erfolgreichen Abruf. Sobald keine
+Sperre mehr greift, zeigt die Firmware den Home-Bildschirm.
 
 ## Bewusste Grenzen und konkrete Ergänzungsvorschläge
 

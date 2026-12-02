@@ -18,6 +18,8 @@ c++ -std=c++17 -Wall -Wextra -Werror -I tests/input_fakes -I tests/game_fakes -I
 build/tests/syllable-trainer "${@}"
 c++ -std=c++17 -Wall -Wextra -Werror -I "$ARDUINOJSON_INCLUDE" -I LEAP/src tests/test_notifications.cpp -o build/tests/notifications
 build/tests/notifications
+c++ -std=c++17 -Wall -Wextra -Werror -I LEAP/src tests/test_parental_controls.cpp -o build/tests/parental-controls
+build/tests/parental-controls
 c++ -std=c++17 -Wall -Wextra -Werror -I LEAP/src tests/test_display_text.cpp -o build/tests/display-text
 build/tests/display-text
 c++ -std=c++17 -Wall -Wextra -Werror -I "${ARDUINOGFX_INCLUDE:-tests/font_fakes}" -I LEAP/src tests/test_heading_text.cpp -o build/tests/heading-text
