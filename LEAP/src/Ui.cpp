@@ -134,6 +134,7 @@ bool Ui::begin(JsonDocument *bootState) {
     log("DISPLAY", "System boot logo visible for at least 2000 ms; preparing UI");
   }
   reload(true);
+  updateParentalControls();
   if (!bootLogoVisible) render();
   ledcWrite(hw::Backlight, brightness);
   if (!bootLogoVisible)
@@ -176,6 +177,8 @@ bool Ui::reload(bool initial) {
   game.avatarPackage(avatarId, state["assets"][avatarId] | 0, manifestFor(avatarId));
   if (!same || generation == 0)
     communication.configure(state);
+  bool keepParentalHome = parentalHomeAdded && !pages.empty() && pages[page].id == "home";
+  parentalHomeAdded = false;
   pages.clear();
   JsonArray configuredPages = state["config"]["pages"].as<JsonArray>();
   for (JsonObject p : configuredPages) {
@@ -255,6 +258,7 @@ bool Ui::reload(bool initial) {
   // Keep the actual page identity when a configuration removes/reorders pages.
   for (size_t i = 0; i < pages.size(); ++i)
     if (pages[i].id == oldPageId) { page = int(i); break; }
+  if (keepParentalHome) showHome();
   syncAudio();
   frameRequested = true;
   if (!gameOpen)
@@ -444,21 +448,19 @@ void Ui::openNotification(const Notification &message) {
     return;
   }
 }
-void Ui::drawNotification() {
-  const auto *message = notifications.visible();
-  if (!message) return;
-  canvas->fillRect(3, 38, 80, 80, Panel);
-  auto heading = displayText(message->title.c_str());
+void Ui::drawNotification(const Notification &message, int left, int top) {
+  canvas->fillRect(left, top, 80, 80, Panel);
+  auto heading = displayText(message.title.c_str());
   if (heading.length() > 13) heading = heading.substring(0, 11) + "..";
-  glyphText(heading, 4, 40, 1, message->color);
-  int bottom = message->count > 1 ? 104 : 117;
-  if (!message->symbol.empty() && message->text.empty()) {
-    uint16_t ownAccent = Accent; Accent = message->color;
-    chatSymbol(message->symbol.c_str(), 19, 60, 4);
+  glyphText(heading, left + 1, top + 2, 1, message.color);
+  int bottom = top + (message.count > 1 ? 66 : 79);
+  if (!message.symbol.empty() && message.text.empty()) {
+    uint16_t ownAccent = Accent; Accent = message.color;
+    chatSymbol(message.symbol.c_str(), left + 16, top + 22, 4);
     Accent = ownAccent;
   } else {
-    String content = displayText(message->text.c_str());
-    int y = 53;
+    String content = displayText(message.text.c_str());
+    int y = top + 15;
     while (content.length() && y + 8 <= bottom) {
       int length = std::min(13, int(content.length()));
       int newline = content.indexOf('\n');
@@ -469,13 +471,13 @@ void Ui::drawNotification() {
       }
       String row = content.substring(0, length);
       if (y + 18 > bottom && int(content.length()) > length) row = row.substring(0, 11) + "..";
-      glyphText(row, 4, y, 1, message->color);
+      glyphText(row, left + 1, y, 1, message.color);
       content = content.substring(length);
       while (content.length() && (content[0] == ' ' || content[0] == '\n')) content = content.substring(1);
       y += 10;
     }
   }
-  if (message->count > 1) text("+" + String(message->count - 1) + " weitere", 4, 107, 1, message->color);
+  if (message.count > 1) text("+" + String(message.count - 1) + " weitere", left + 1, top + 69, 1, message.color);
 }
 
 void Ui::drawClock(int left, int y) {
@@ -521,7 +523,8 @@ void Ui::sidebar() {
     canvas->drawCircle(77, 7, 2, Accent);
   drawClock(7, 15);
   String avatarPage = locked || menu || pages.empty() ? "home" : pages[page].id;
-  if (notifications.visible()) drawNotification();
+  if (parentalStatus.warningMinutes) drawNotification(parentalWarning);
+  else if (const auto *message = notifications.visible()) drawNotification(*message);
   else if (avatarPage != "chill" && !drawSidebarAvatar(avatarPage)) {
     text("Avatar", 25, 67, 1, Muted);
     text("wartet auf", 13, 80, 1, Muted);
@@ -1160,6 +1163,56 @@ void Ui::drawInputDiagnostics() {
   text(motion.hasCalibration() ? "Ausrichtung: Kalibrierung aus NVS" : mounting, 94, 119, 1, Muted);
   notice = "Mitte 2s halten: zurück";
 }
+void Ui::showHome() {
+  auto home = std::find_if(pages.begin(), pages.end(), [](const Page &p) { return p.id == "home"; });
+  if (home != pages.end()) {
+    page = int(home - pages.begin());
+  } else {
+    page = int(pages.size());
+    pages.push_back({"home", "Home", 0});
+    parentalHomeAdded = true;
+  }
+}
+
+void Ui::updateParentalControls() {
+  uint32_t policy = network.parentalControls();
+  time_t now = network.timeSynced ? time(nullptr) : 0;
+  if (policy == lastParentalPolicy && now == lastParentalTime) return;
+  lastParentalPolicy = policy;
+  lastParentalTime = now;
+  auto next = evaluateParentalControls(ParentalControlsSettings::unpack(policy), now);
+  if (next.warningMinutes != parentalStatus.warningMinutes) {
+    if (next.warningMinutes > 0) {
+      parentalWarning.title = "Ruhezeit";
+      parentalWarning.text = "Wechsel in den Chill-Modus in " + std::to_string(next.warningMinutes) +
+                             (next.warningMinutes == 1 ? " Minute." : " Minuten.");
+      parentalWarning.color = Accent;
+    }
+    frameRequested = true;
+  }
+  bool changed = parentalStatus.locked != next.locked;
+  bool wasChill = chillVisible();
+  parentalStatus = next;
+  if (!changed) return;
+
+  locked = menu = false;
+  selection = item = scroll = 0;
+  game.close();
+  gameOpen = syllableOpen = false;
+  roomControls.cancel();
+  wifiVisible = inputDiagnostics = calibrationVisible = false;
+  wifiEditor = {};
+  motion.calibrationActive = false;
+  notice = "";
+  lastInput = millis();
+  frameRequested = true;
+  if (!wasChill) audio.stop();
+  if (!parentalStatus.locked) {
+    chill.close();
+    showHome();
+  }
+}
+
 void Ui::render() {
   if (!healthy)
     return;
@@ -1173,7 +1226,10 @@ void Ui::render() {
     canvas->fillScreen(Background);
     canvas->fillRect(0, 0, hw::NativeWidth, 112, Panel);
     drawClock(36, 5);
-    if (!drawSidebarAvatar("games", (hw::NativeWidth - 80) / 2, 30))
+    int avatarLeft = (hw::NativeWidth - 80) / 2;
+    if (parentalStatus.warningMinutes)
+      drawNotification(parentalWarning, avatarLeft, 30);
+    else if (!drawSidebarAvatar("games", avatarLeft, 30))
       text("Avatar wartet auf Sync", 5, 66, 1, Muted);
     game.drawFallBlocks(*canvas, Accent);
     canvas->flush();
@@ -1181,9 +1237,9 @@ void Ui::render() {
   }
   if (chillVisible()) {
     String id = assetOfType("chill");
-    chill.start(id, state["assets"][id] | 0, manifestFor(id), millis());
-    chill.draw(*canvas, millis());
-    if (notifications.visible())
+    chill.start(id, state["assets"][id] | 0, manifestFor(id), millis(), parentalStatus.locked);
+    chill.draw(*canvas, millis(), !parentalStatus.locked);
+    if (!parentalStatus.locked && (parentalStatus.warningMinutes || notifications.visible()))
       sidebar();
     canvas->flush();
     return;
@@ -1235,12 +1291,19 @@ void Ui::input(const InputEvent &e) {
   syncAudio();
 }
 void Ui::handleInput(const InputEvent &e) {
-  if (bootLogoVisible)
+  if (!healthy || bootLogoVisible)
     return; // A boot-time key press must not shorten the logo or unlock the UI.
+  bool wasParentallyLocked = parentalStatus.locked;
+  updateParentalControls();
+  if (wasParentallyLocked && !parentalStatus.locked) return;
   lastInput = millis();
   radioIdle.input(lastInput);
   frameRequested = true;
   notice = "";
+  if (parentalStatus.locked) {
+    chill.input(e, millis(), false);
+    return;
+  }
   if (wifiVisible && !locked && !menu && !pages.empty() && pages[page].id == "settings" && !e.longPress) {
     wifiAction(e);
     return;
@@ -1654,7 +1717,9 @@ void Ui::tick() {
   }
   if (generation != storage.generation.load())
     reload();
-  bool roomVisible = !locked && !menu && !pages.empty() && pages[page].id == "room";
+  updateParentalControls();
+  bool navigationVisible = normalPageVisible();
+  bool roomVisible = navigationVisible && pages[page].id == "room";
   network.roomVisible=roomVisible;
   uint32_t roomRevision=network.roomRevision.load();
   if (roomRevision!=lastRoomRevision && network.copyRoom(roomFrame)) {
@@ -1673,11 +1738,11 @@ void Ui::tick() {
     roomControls.submitted(roomCommand,millis());
     frameRequested=true;
   }
-  bool financeVisible = !locked && !menu && !pages.empty() && pages[page].id == "finance";
+  bool financeVisible = navigationVisible && pages[page].id == "finance";
   if (financeVisible && !financeWasVisible) financeNavigation.enter(millis());
   if (financeVisible && financeNavigation.tick(state["content"]["finance"]["securities"].size(), millis())) frameRequested = true;
   financeWasVisible = financeVisible;
-  bool radarVisible = !locked && !menu && !pages.empty() && pages[page].id == "aircraft";
+  bool radarVisible = navigationVisible && pages[page].id == "aircraft";
   bool radarEnabled = std::any_of(pages.begin(), pages.end(), [](const Page &p) { return p.id == "aircraft"; });
   network.aircraftVisible = radarVisible || radarEnabled;
   network.newsEnabled = std::any_of(pages.begin(), pages.end(), [](const Page &p) { return p.id == "news"; });
@@ -1694,12 +1759,12 @@ void Ui::tick() {
   if (radarEnabled && elapsed(millis(), lastProximity, 1000)) {
     lastProximity = millis(); observeAircraft();
   }
-  if (notifications.tick(millis())) {
+  if (notifications.tick(millis()) && !parentalStatus.locked) {
     const auto &message = *notifications.visible();
     bool chillActive = chillVisible();
     bool standby = IdlePolicy::evaluate(millis(), lastInput, chillActive,
         diagnosticsVisible() || calibrationVisible || wifiActive(), radioVisible() || podcastVisible()).openNotification;
-    if (standby) openNotification(message);
+    if (standby && !parentalStatus.warningMinutes) openNotification(message);
     auto quiet = state["config"]["notificationQuietHours"];
     tm local{};
     time_t now = time(nullptr);
@@ -1708,9 +1773,9 @@ void Ui::tick() {
         !notificationQuiet(quiet["enabled"] | false, quiet["start"] | "", quiet["end"] | "", minute)) audio.notify(message.sound);
     lastInput = millis(); frameRequested = true;
   }
-  if (!locked && !menu && !pages.empty()) notifications.markRead(pages[page].id.c_str());
-  if (syllableTrainer.tick(millis(), syllableOpen && !locked && !menu &&
-      !pages.empty() && pages[page].id == "learning")) frameRequested = true;
+  if (normalPageVisible()) notifications.markRead(pages[page].id.c_str());
+  if (syllableTrainer.tick(millis(), syllableOpen && normalPageVisible() &&
+      pages[page].id == "learning")) frameRequested = true;
   if (notifications.visible())
     game.suspendBreakout();
   game.tick();
@@ -1726,7 +1791,7 @@ void Ui::tick() {
   bool diagnosticVisible = diagnosticsVisible() || calibrationVisible || wifiActive();
   auto idle = IdlePolicy::evaluate(millis(), lastInput, chillActive,
       diagnosticVisible || (rangierwerkVisible() && game.rangierwerkAwake()), radioVisible() || podcastVisible());
-  bool dim = idle.dim;
+  bool dim = idle.dim && !parentalStatus.warningMinutes;
   if (radioVisible() && radioIdle.expired(millis())) {
     auto home = std::find_if(pages.begin(), pages.end(), [](const Page &p) { return p.id == "home"; });
     if (home != pages.end()) { page = int(home - pages.begin()); menu = false; }

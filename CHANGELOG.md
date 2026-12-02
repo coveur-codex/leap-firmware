@@ -1,3 +1,11 @@
+# 1.17.0 – Elternaufsicht
+
+- Tägliche Gerätesperre in Berliner Zeit mit Hinweisen im Avatarbereich
+  15, 5 und 1 Minute vor dem Wechsel in den Chill-Modus.
+- Manuelle Sofortsperre bis zur Entriegelung im Homeserver. Sobald keine
+  Sperre mehr greift, zeigt LEAP den Home-Bildschirm.
+- Zuerst den Homeserver mit der Elternaufsicht aktualisieren.
+
 # 1.16.1 – Roulette mit LEAP-Seitenleiste
 
 - Avatar und Uhr bleiben beim Roulette sichtbar. Der Radausschnitt zeigt eine Kugellaufbahn.

@@ -12,6 +12,7 @@
 #include "ChatSelection.h"
 #include <vector>
 #include "Notifications.h"
+#include "ParentalControls.h"
 #include "TimeModule.h"
 #include "Finance.h"
 #include "RoomControls.h"
@@ -93,6 +94,13 @@ class Ui {
   void drawTime();
   void timeAction(const InputEvent &event);
   Notifications notifications;
+  ParentalControlsStatus parentalStatus;
+  Notification parentalWarning;
+  uint32_t lastParentalPolicy = UINT32_MAX;
+  time_t lastParentalTime = 0;
+  bool parentalHomeAdded = false;
+  void updateParentalControls();
+  void showHome();
   NewsNotifications newsNotifications;
   AircraftProximity aircraftProximity;
   JsonDocument notificationAircraft{&jsonRam};
@@ -100,7 +108,7 @@ class Ui {
   bool aircraftBaseline = false;
   void observeNews(bool initial);
   void observeAircraft();
-  void drawNotification();
+  void drawNotification(const Notification &message, int left = 3, int top = 38);
   void openNotification(const Notification &message);
   std::string selectedNewsId, selectedAircraftHex;
   // headingFont styles the title, or the entire text if there is no separate title.
@@ -126,9 +134,14 @@ class Ui {
   void drawRadio();
   void radioAction(const InputEvent &event);
   String assetOfType(const char *type);
-  bool podcastVisible() const { return !bootLogoVisible && !locked && !menu && !pages.empty() && pages[page].id == "podcasts"; }
-  bool radioVisible() const { return !bootLogoVisible && !locked && !menu && !pages.empty() && pages[page].id == "radio"; }
-  bool chillVisible() const { return !locked && !menu && !pages.empty() && pages[page].id == "chill"; }
+  bool normalPageVisible() const {
+    return !parentalStatus.locked && !locked && !menu && !pages.empty();
+  }
+  bool podcastVisible() const { return !bootLogoVisible && normalPageVisible() && pages[page].id == "podcasts"; }
+  bool radioVisible() const { return !bootLogoVisible && normalPageVisible() && pages[page].id == "radio"; }
+  bool chillVisible() const {
+    return parentalStatus.locked || (normalPageVisible() && pages[page].id == "chill");
+  }
   bool drawSidebarAvatar(const String &pageId, int x = 3, int y = 38);
 
 public:
