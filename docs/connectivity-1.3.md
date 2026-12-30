@@ -16,14 +16,15 @@
 
 Die Firmware legt beim ersten Start zusätzlich zum unveränderten alten
 `leap-device/config` einen prüfsummengesicherten Datensatz in
-`leap-network/profiles` an. Primäradresse ist `http://ndk.tstromi.de:8080`, die
-bisherige Serveradresse bleibt als Rückweg erhalten. Bei Verbindungsfehlern
+`leap-network/profiles` an. Die Standard-Primäradresse ist `http://ndk.tstromi.de:8080`.
+Als lokalen Fallback verwendet die Firmware `http://192.168.178.225:8080`, auch
+bei einem bereits vorhandenen Netzwerkprofil. Bei Verbindungsfehlern
 wechselt der Sync auf die andere Adresse und versucht nach zehn Sekunden erneut.
 Der Chat wechselt seine WebSocket-Verbindung ebenfalls. Nach einem WLAN-Wechsel
 wird sofort ein neuer Sync fällig; kein Warten auf das 15-Minuten-Intervall.
 DNS/Portweiterleitung/Firewall müssen den Server tatsächlich erreichbar machen.
 Diese Firmware konfiguriert den Router nicht. Im Heimnetz kann bei fehlendem
-NAT-Loopback die alte lokale Adresse verwendet werden.
+NAT-Loopback die lokale Fallback-Adresse verwendet werden.
 
 Die universelle Firmware ändert weder Geräte-ID noch Pinbelegung, Kalibrierung,
 TLS-CA oder alte Provisionierungsdaten. Ein Firmware-Rollback kann deshalb
@@ -35,8 +36,8 @@ weiterhin die ursprüngliche Gerätekonfiguration lesen. Die neuen Profile stehe
 Im Geräteeditor **WLAN und Server** öffnen. Je Gerät sind vier Profile möglich.
 Erneutes Speichern derselben SSID aktualisiert ihr Passwort und schiebt sie an
 den Anfang der Serverliste. Entfernen wirkt beim nächsten Sync. Die Serveradresse
-ist pro Gerät änderbar. Ein Fehler beim neuen Ziel verhindert nicht den Rückweg
-zur ursprünglich provisionierten Adresse.
+ist pro Gerät änderbar. Bei einem Verbindungsfehler steht die lokale
+Fallback-Adresse weiterhin zur Verfügung.
 
 Das Gerät ruft `GET /api/v1/devices/{id}/network-config` nach einem erfolgreichen
 Sync ab. Schema 1 enthält `deviceId`, `revision`, `serverUrl` und bis zu vier

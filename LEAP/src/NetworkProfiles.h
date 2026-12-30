@@ -50,6 +50,7 @@ struct NetworkRecord {
 };
 // Separate namespace/record: old OTA images can still load schema-1 device settings.
 class NetworkProfiles {
+  static constexpr char LocalFallback[] = "http://192.168.178.225:8080";
   mutable std::mutex mutex;
   NetworkRecord record;
   bool ready = false, useFallback = false;
@@ -89,7 +90,7 @@ public:
     if (!size) {
       log("CONFIG", "Creating network profiles from saved device settings");
       strcpy(loaded.server, "http://ndk.tstromi.de:8080");
-      strncpy(loaded.fallback, deviceSettings.server, sizeof(loaded.fallback)-1);
+      strcpy(loaded.fallback, LocalFallback);
       strncpy(loaded.bootstrap.ssid, deviceSettings.ssid, 32);
       strncpy(loaded.bootstrap.password, deviceSettings.password, 64);
       if (!commit(loaded)) {
@@ -103,7 +104,9 @@ public:
   }
   String endpoint() const {
     std::lock_guard<std::mutex> lock(mutex);
-    return ready ? (useFallback ? record.fallback : record.server) : deviceSettings.server;
+    // Schema 1 retains the saved fallback field for older firmware. Use the
+    // current firmware's address even when an existing record has an old one.
+    return ready ? (useFallback ? LocalFallback : record.server) : deviceSettings.server;
   }
   void nextEndpoint() {
     std::lock_guard<std::mutex> lock(mutex);

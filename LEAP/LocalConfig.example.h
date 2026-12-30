@@ -16,7 +16,7 @@
 // Swap is applied before signs. The combination must be a physical rotation.
 #define LEAP_WIFI_SSID ""
 #define LEAP_WIFI_PASSWORD ""
-#define LEAP_SERVER "http://192.168.1.10:8000"
+#define LEAP_SERVER "http://192.168.178.225:8080"
 #define LEAP_DEVICE_ID "leap-lars"
 // POSIX TZ; no network dependency. Homeserver currently has no timezone field.
 #define LEAP_TIMEZONE "CET-1CEST,M3.5.0,M10.5.0/3"

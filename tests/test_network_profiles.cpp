@@ -39,7 +39,8 @@ int main() {
   assert(loadDeviceSettings(devicePrefs,loaded)); devicePrefs.end();
   assert(loaded.valid() && !strcmp(loaded.deviceId,original.deviceId));
   assert(manager.endpoint()=="http://ndk.tstromi.de:8080");
-  manager.nextEndpoint(); assert(manager.endpoint()==deviceSettings.server);
+  manager.nextEndpoint(); assert(manager.endpoint()=="http://192.168.178.225:8080");
+  assert(!strcmp(manager.snapshot().fallback,"http://192.168.178.225:8080"));
   WifiProfile p;
   assert(manager.profile(0,p) && !strcmp(p.ssid,"Home"));
   assert(manager.saveLocal(profile("Travel")));
@@ -53,9 +54,19 @@ int main() {
   auto writes=Preferences::writes["leap-networkprofiles"];
   assert(manager.applyRemote(1,"http://example.com:8080",remote));
   assert(Preferences::writes["leap-networkprofiles"]==writes);
+  // Simulate a profile persisted by firmware that copied the old device URL.
+  NetworkRecord legacy=manager.snapshot();
+  strcpy(legacy.fallback,deviceSettings.server);
+  legacy.checksum=legacy.hash();
+  Preferences legacyPrefs;
+  assert(legacyPrefs.begin("leap-network",false));
+  assert(legacyPrefs.putBytes("profiles",&legacy,sizeof(legacy))==sizeof(legacy));
+  legacyPrefs.end();
   auto networkWrites=Preferences::writes["leap-networkprofiles"];
   NetworkProfiles reboot; assert(reboot.begin());
   assert(Preferences::writes["leap-networkprofiles"]==networkWrites);
+  assert(reboot.endpoint()=="http://example.com:8080");
+  reboot.nextEndpoint(); assert(reboot.endpoint()=="http://192.168.178.225:8080");
   assert(reboot.profile(0,p) && !strcmp(p.ssid,"Travel"));
   assert(reboot.saveLocal(profile("Third"))); assert(reboot.saveLocal(profile("Fourth"))); assert(reboot.saveLocal(profile("Extra")));
   assert(!reboot.saveLocal(profile("Fifth")));
