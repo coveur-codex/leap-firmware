@@ -1,3 +1,8 @@
+# 1.17.1 – Lokaler Server-Fallback
+
+- Die Firmware verwendet `http://192.168.178.225:8080` als lokalen Fallback,
+  auch bei bereits gespeicherten Netzwerkprofilen.
+
 # 1.17.0 – Elternaufsicht
 
 - Tägliche Gerätesperre in Berliner Zeit mit Hinweisen im Avatarbereich
